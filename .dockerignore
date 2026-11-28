@@ -1,0 +1,9 @@
+**/target
+.git
+report
+tools
+*.zip
+tmp
+lab6-secure-communication
+src/lab6-secure-communication
+.idea
