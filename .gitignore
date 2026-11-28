@@ -33,7 +33,7 @@ build/
 .vscode/
 /report
 /tmp
-# Lab 6 build outputs, QA and obsolete pre-integration copies
+# Lab 6 build outpuokts, QA and obsolete pre-integration copies
 **/target/
 /report/qa/
 /lab6-secure-communication/

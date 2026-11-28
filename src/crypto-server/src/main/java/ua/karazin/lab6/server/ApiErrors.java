@@ -8,6 +8,8 @@ import ua.karazin.lab6.crypto.CryptoException;
 import java.util.Map;
 @RestControllerAdvice
 public class ApiErrors {
+    @ExceptionHandler(SessionExpiredException.class)
+    public ResponseEntity<Map<String,String>> expired(SessionExpiredException e) { return ResponseEntity.status(440).body(Map.of("error", e.getMessage())); }
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Map<String,String>> notFound(NotFoundException e) { return ResponseEntity.status(404).body(Map.of("error",e.getMessage())); }
     @ExceptionHandler(CryptoException.class)

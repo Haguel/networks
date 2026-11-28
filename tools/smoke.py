@@ -15,7 +15,7 @@ parser.add_argument('--url', default='http://127.0.0.1:18080')
 parser.add_argument('--start-server', action='store_true')
 parser.add_argument('--label', default='local')
 args = parser.parse_args()
-evidence = root / 'report/evidence'
+evidence = root / 'report/lab7/evidence'
 evidence.mkdir(parents=True, exist_ok=True)
 java = shutil.which('java')
 if not java:

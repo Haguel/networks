@@ -11,19 +11,24 @@ public final class SecureClient {
     private final URI base;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final AesService aes = new AesService();
-    public record Reply(UUID sessionId, String text) {}
+    private UUID sessionId;
+    private AesKey sessionKey;
+    public record Reply(UUID sessionId, String text, boolean renewed) {}
     public SecureClient(URI base) {
         if (!"http".equals(base.getScheme()) && !"https".equals(base.getScheme())) throw new IllegalArgumentException("Expected HTTP(S) server URL");
         this.base = base;
     }
     private HttpRequest.Builder request(String path) { return HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(15)); }
+    private static final class HttpFailure extends IOException {
+        final int status;
+        HttpFailure(int status, String body) { super("HTTP " + status + ": " + body); this.status = status; }
+    }
     private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
         var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode() + ": " + response.body());
+        if (response.statusCode() != 200) throw new HttpFailure(response.statusCode(), response.body());
         return response;
     }
-    public Reply exchange(String message) throws IOException, InterruptedException {
-        if (message.getBytes(StandardCharsets.UTF_8).length > 65536) throw new IllegalArgumentException("Message exceeds 65536 UTF-8 bytes");
+    private void establishSession() throws IOException, InterruptedException {
         var publicKey = send(request("/api/crypto-keys/rsa-public-key").GET().build());
         String rsaId = publicKey.headers().firstValue("x-rsa-id").orElseThrow(() -> new IOException("Server omitted x-rsa-id"));
         var id = UUID.randomUUID(); var key = aes.generateSecretKey();
@@ -31,10 +36,33 @@ public final class SecureClient {
         send(request("/api/sessions").header("Content-Type","text/plain;charset=UTF-8")
                 .header("x-rsa-id",rsaId).header("x-session-id",id.toString())
                 .POST(HttpRequest.BodyPublishers.ofString(sessionBody, StandardCharsets.UTF_8)).build());
-        String encrypted = aes.encrypt(key, message);
+        sessionId = id;
+        sessionKey = key;
+    }
+    public synchronized Reply exchange(String message) throws IOException, InterruptedException {
+        if (message.getBytes(StandardCharsets.UTF_8).length > 65536) throw new IllegalArgumentException("Message exceeds 65536 UTF-8 bytes");
+        if (sessionId == null) establishSession();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try { return exchangeInSession(message, attempt > 0); }
+            catch (HttpFailure e) {
+                if (e.status != 440) throw e;
+                sessionId = null;
+                sessionKey = null;
+                if (attempt == 1) throw e;
+                establishSession();
+            }
+        }
+        throw new IOException("Session renewal failed");
+    }
+    private Reply exchangeInSession(String message, boolean renewed) throws IOException, InterruptedException {
+        String encrypted = aes.encrypt(sessionKey, message);
         var response = send(request("/api/messages").header("Content-Type","text/plain;charset=UTF-8")
-                .header("x-session-id",id.toString()).POST(HttpRequest.BodyPublishers.ofString(encrypted,StandardCharsets.UTF_8)).build());
-        if (!response.headers().firstValue("x-session-id").orElse("").equals(id.toString())) throw new IOException("Wrong response session ID");
-        return new Reply(id, aes.decrypt(key,response.body(), AesService.Direction.SERVER));
+                .header("x-session-id",sessionId.toString()).header("x-hash", HashService.sha256(message))
+                .POST(HttpRequest.BodyPublishers.ofString(encrypted,StandardCharsets.UTF_8)).build());
+        if (!response.headers().firstValue("x-session-id").orElse("").equals(sessionId.toString())) throw new IOException("Wrong response session ID");
+        String reply = aes.decrypt(sessionKey, response.body(), AesService.Direction.SERVER);
+        if (!HashService.matches(reply, response.headers().firstValue("x-hash").orElse(null)))
+            throw new IOException("Server reply SHA-256 mismatch");
+        return new Reply(sessionId, reply, renewed);
     }
 }

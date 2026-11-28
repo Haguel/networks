@@ -49,7 +49,7 @@ class ApiTest {
         var s=establish();
         for(String text:List.of("Привіт, сервере! 🔐","Друге повідомлення")) {
             String body=aes.encrypt(s.key,text); assertFalse(body.contains(text));
-            var r=call("POST","/api/messages",body,"x-session-id",s.id.toString()); assertEquals(200,r.statusCode());
+            var r=call("POST","/api/messages",body,"x-session-id",s.id.toString(),"x-hash",HashService.sha256(text)); assertEquals(200,r.statusCode());
             assertFalse(r.body().contains(text)); assertEquals(s.id.toString(),r.headers().firstValue("x-session-id").orElseThrow());
             String reply=aes.decrypt(s.key,r.body(),AesService.Direction.SERVER);
             assertTrue(reply.startsWith("Original text: "+text+" | Received: ")); java.time.Instant.parse(reply.split("Received: ")[1]);
@@ -77,14 +77,14 @@ class ApiTest {
     @Test void corruptCiphertextAndReflectionAre400() throws Exception {
         var s=establish();
         for(String body:List.of("%%%","YWJj",aes.encrypt(s.key,"reflected",AesService.Direction.SERVER)))
-            assertEquals(400,call("POST","/api/messages",body,"x-session-id",s.id.toString()).statusCode());
+            assertEquals(400,call("POST","/api/messages",body,"x-session-id",s.id.toString(),"x-hash",HashService.sha256("invalid")).statusCode());
         byte[] body=Base64.getDecoder().decode(aes.encrypt(s.key,"tamper")); body[body.length-1]^=1;
-        assertEquals(400,call("POST","/api/messages",Base64.getEncoder().encodeToString(body),"x-session-id",s.id.toString()).statusCode());
+        assertEquals(400,call("POST","/api/messages",Base64.getEncoder().encodeToString(body),"x-session-id",s.id.toString(),"x-hash",HashService.sha256("tamper")).statusCode());
     }
     @Test void replayIs400() throws Exception {
         var s=establish(); String body=aes.encrypt(s.key,"once");
-        assertEquals(200,call("POST","/api/messages",body,"x-session-id",s.id.toString()).statusCode());
-        assertEquals(400,call("POST","/api/messages",body,"x-session-id",s.id.toString()).statusCode());
+        assertEquals(200,call("POST","/api/messages",body,"x-session-id",s.id.toString(),"x-hash",HashService.sha256("once")).statusCode());
+        assertEquals(400,call("POST","/api/messages",body,"x-session-id",s.id.toString(),"x-hash",HashService.sha256("once")).statusCode());
     }
     @Test void openApiAndSwaggerAreAvailable() throws Exception {
         var spec=call("GET","/v3/api-docs",""); assertEquals(200,spec.statusCode());
