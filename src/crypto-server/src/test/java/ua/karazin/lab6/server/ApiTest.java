@@ -11,12 +11,12 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(classes=com.networks.lab5.Lab5Application.class, webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ApiTest {
+class ApiTest extends OidcTestSupport {
     @LocalServerPort int port;
     @Autowired KeyStore keys;
     final HttpClient http=HttpClient.newHttpClient(); final AesService aes=new AesService(); final RsaService rsa=new RsaService();
     HttpResponse<String> call(String method,String path,String body,String...headers) throws Exception {
-        var b=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path));
+        var b=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).header("Authorization", "Bearer " + accessToken());
         for(int i=0;i<headers.length;i+=2)b.header(headers[i],headers[i+1]);
         if(method.equals("GET")) b.GET(); else b.header("Content-Type","text/plain;charset=UTF-8").POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8));
         return http.send(b.build(),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

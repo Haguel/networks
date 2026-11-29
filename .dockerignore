@@ -7,3 +7,6 @@ tmp
 lab6-secure-communication
 src/lab6-secure-communication
 .idea
+.env
+**/node_modules
+**/dist

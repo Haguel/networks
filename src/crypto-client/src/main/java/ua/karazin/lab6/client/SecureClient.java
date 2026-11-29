@@ -13,20 +13,38 @@ public final class SecureClient {
     private final AesService aes = new AesService();
     private UUID sessionId;
     private AesKey sessionKey;
+    private final ClientCredentials credentials;
     public record Reply(UUID sessionId, String text, boolean renewed) {}
     public SecureClient(URI base) {
+        this(base, null);
+    }
+    public SecureClient(URI base, ClientCredentials credentials) {
         if (!"http".equals(base.getScheme()) && !"https".equals(base.getScheme())) throw new IllegalArgumentException("Expected HTTP(S) server URL");
         this.base = base;
+        this.credentials = credentials;
     }
-    private HttpRequest.Builder request(String path) { return HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(15)); }
+    private HttpRequest.Builder request(String path) throws IOException, InterruptedException {
+        var builder = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(15));
+        if (credentials != null) builder.header("Authorization", "Bearer " + credentials.accessToken());
+        return builder;
+    }
     private static final class HttpFailure extends IOException {
         final int status;
         HttpFailure(int status, String body) { super("HTTP " + status + ": " + body); this.status = status; }
     }
     private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
         var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() == 401 && credentials != null) {
+            credentials.invalidate();
+            var retry = HttpRequest.newBuilder(request, (name, value) -> !name.equalsIgnoreCase("Authorization"))
+                    .header("Authorization", "Bearer " + credentials.accessToken()).build();
+            response = http.send(retry, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        }
         if (response.statusCode() != 200) throw new HttpFailure(response.statusCode(), response.body());
         return response;
+    }
+    public String listSessions() throws IOException, InterruptedException {
+        return send(request("/api/sessions").GET().build()).body();
     }
     private void establishSession() throws IOException, InterruptedException {
         var publicKey = send(request("/api/crypto-keys/rsa-public-key").GET().build());

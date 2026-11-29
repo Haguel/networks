@@ -40,3 +40,6 @@ build/
 /src/lab6-secure-communication/
 *.zip
 ~$*
+.env
+node_modules/
+dist/

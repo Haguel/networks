@@ -1,0 +1,6 @@
+{
+  "name": "networks-lab8-spa", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": {"dev": "vite --host 127.0.0.1 --port 4200 --strictPort", "build": "vite build", "test": "node --test test/*.test.js"},
+  "dependencies": {"keycloak-js": "26.2.2", "react": "19.1.0", "react-dom": "19.1.0"},
+  "devDependencies": {"vite": "6.4.1"}
+}

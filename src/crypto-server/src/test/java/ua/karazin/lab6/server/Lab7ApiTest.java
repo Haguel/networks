@@ -13,7 +13,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(classes={com.networks.lab5.Lab5Application.class,Lab7ApiTest.TimeConfig.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-class Lab7ApiTest {
+class Lab7ApiTest extends OidcTestSupport {
     @TestConfiguration static class TimeConfig {
         @Bean @Primary SessionStoreTest.MutableClock testClock() { return new SessionStoreTest.MutableClock(); }
     }
@@ -23,7 +23,7 @@ class Lab7ApiTest {
     final HttpClient http=HttpClient.newHttpClient();
     @BeforeEach void resetTime() { clock.now=Instant.parse("2026-11-28T10:00:00Z"); }
     HttpResponse<String> call(String path,String body,String...headers) throws Exception {
-        var b=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path));
+        var b=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).header("Authorization", "Bearer " + accessToken());
         if(headers.length>0)b.headers(headers);
         if(body==null)b.GET(); else b.header("Content-Type","text/plain").POST(HttpRequest.BodyPublishers.ofString(body));
         return http.send(b.build(),HttpResponse.BodyHandlers.ofString());

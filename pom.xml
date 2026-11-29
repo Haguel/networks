@@ -13,7 +13,7 @@
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Networks laboratory project</name>
-    <description>Laboratories 6 and 7: encrypted communication, session expiration and data integrity</description>
+    <description>Laboratories 6-8: encrypted communication, session expiration, integrity and OpenID Connect</description>
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

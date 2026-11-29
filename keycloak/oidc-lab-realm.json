@@ -1,0 +1,26 @@
+{
+  "realm": "oidc-lab", "enabled": true, "registrationAllowed": true,
+  "registrationEmailAsUsername": false, "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false, "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300, "sslRequired": "external",
+  "clients": [
+    {
+      "clientId": "lab-spa", "name": "Lab 8 React SPA", "enabled": true,
+      "protocol": "openid-connect", "publicClient": true,
+      "standardFlowEnabled": true, "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false, "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:4200/"], "webOrigins": ["http://localhost:4200"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:4200/"},
+      "protocolMappers": [{"name": "lab-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "lab-api", "access.token.claim": "true", "id.token.claim": "false"}}]
+    },
+    {
+      "clientId": "lab-console", "enabled": true, "protocol": "openid-connect",
+      "publicClient": false, "clientAuthenticatorType": "client-secret",
+      "secret": "${LAB_CONSOLE_CLIENT_SECRET}", "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false, "implicitFlowEnabled": false, "directAccessGrantsEnabled": false,
+      "protocolMappers": [{"name": "lab-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "lab-api", "access.token.claim": "true", "id.token.claim": "false"}}]
+    }
+  ]
+}
